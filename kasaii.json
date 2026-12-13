@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "id": "calculator",
+  "version": "1.0.0",
+  "name": {
+    "es": "Calculadora",
+    "en": "Calculator",
+    "fr": "Calculatrice",
+    "it": "Calcolatrice"
+  },
+  "summary": {
+    "es": "Cuentas exactas de 60 dígitos para que la IA no calcule de cabeza.",
+    "en": "Exact 60-digit maths so the AI never has to guess a calculation.",
+    "fr": "Des calculs exacts à 60 chiffres pour que l'IA ne calcule pas de tête.",
+    "it": "Calcoli esatti a 60 cifre, così l'IA non deve fare i conti a mente."
+  },
+  "description": {
+    "es": "Los modelos de lenguaje, sobre todo los pequeños, se equivocan con las cuentas. Esta calculadora les da una herramienta que hace las operaciones **de verdad**, con aritmética decimal de 60 dígitos.\n\n- Sumas, restas, multiplicaciones, divisiones, potencias y restos.\n- Raíces, exponenciales y logaritmos con 60 dígitos de precisión.\n- Trigonometría, redondeo, factorial, mínimo y máximo.\n- **Segura**: no ejecuta código; solo entiende expresiones matemáticas.\n- Funciona sin conexión y no guarda nada.",
+    "en": "Language models, especially small ones, get arithmetic wrong. This calculator gives them a tool that does the maths **for real**, with 60-digit decimal arithmetic.\n\n- Addition, subtraction, multiplication, division, powers and remainders.\n- Roots, exponentials and logarithms with 60 digits of precision.\n- Trigonometry, rounding, factorial, minimum and maximum.\n- **Safe**: it runs no code; it only understands math expressions.\n- Works offline and stores nothing.",
+    "fr": "Les modèles de langage, surtout les petits, se trompent dans les calculs. Cette calculatrice leur donne un outil qui fait les opérations **pour de vrai**, avec une arithmétique décimale à 60 chiffres.\n\n- Additions, soustractions, multiplications, divisions, puissances et restes.\n- Racines, exponentielles et logarithmes avec 60 chiffres de précision.\n- Trigonométrie, arrondi, factorielle, minimum et maximum.\n- **Sûre** : elle n'exécute aucun code ; elle ne comprend que des expressions mathématiques.\n- Fonctionne hors ligne et n'enregistre rien.",
+    "it": "I modelli linguistici, soprattutto quelli piccoli, sbagliano i conti. Questa calcolatrice offre loro uno strumento che fa le operazioni **davvero**, con aritmetica decimale a 60 cifre.\n\n- Addizioni, sottrazioni, moltiplicazioni, divisioni, potenze e resti.\n- Radici, esponenziali e logaritmi con 60 cifre di precisione.\n- Trigonometria, arrotondamento, fattoriale, minimo e massimo.\n- **Sicura**: non esegue codice; capisce solo espressioni matematiche.\n- Funziona offline e non salva nulla."
+  },
+  "emoji": "🧮",
+  "icon": "assets/icon.svg",
+  "category": "utilities",
+  "tags": ["calculadora", "calculator", "matemáticas", "math"],
+  "tools": [
+    {
+      "name": "calcular",
+      "description": {
+        "es": "Calcula una expresión matemática con 60 dígitos de precisión",
+        "en": "Evaluates a math expression with 60 digits of precision",
+        "fr": "Calcule une expression mathématique avec 60 chiffres de précision",
+        "it": "Calcola un'espressione matematica con 60 cifre di precisione"
+      },
+      "examples": {
+        "es": ["¿Cuánto es la raíz cuadrada de 2 con 20 decimales?", "Si pago 1250 € al mes durante 30 años, ¿cuánto pago en total?"],
+        "en": ["What is the square root of 2 to 20 decimal places?", "If I pay $1250 a month for 30 years, how much do I pay in total?"],
+        "fr": ["Quelle est la racine carrée de 2 avec 20 décimales ?", "Si je paie 1250 € par mois pendant 30 ans, combien je paie au total ?"],
+        "it": ["Quanto fa la radice quadrata di 2 con 20 decimali?", "Se pago 1250 € al mese per 30 anni, quanto pago in totale?"]
+      }
+    }
+  ],
+  "requirements": {
+    "os": ["linux", "macos", "windows"],
+    "ram_gb": 0.1,
+    "disk_gb": 0.1,
+    "programs": [
+      {"name": "Python 3.10+", "bundled": false}
+    ]
+  },
+  "setup": {"needed": false},
+  "permissions": {
+    "network": {
+      "es": "Solo durante la instalación, para descargar sus dependencias de Python. Después solo escucha en este equipo (127.0.0.1).",
+      "en": "Only during installation, to download its Python dependencies. After that it only listens on this computer (127.0.0.1).",
+      "fr": "Seulement pendant l'installation, pour télécharger ses dépendances Python. Ensuite, elle n'écoute que sur cet ordinateur (127.0.0.1).",
+      "it": "Solo durante l'installazione, per scaricare le dipendenze Python. Dopo ascolta solo su questo computer (127.0.0.1)."
+    },
+    "files": {
+      "es": "No lee ni escribe ficheros fuera de su carpeta.",
+      "en": "It does not read or write files outside its own folder.",
+      "fr": "Elle ne lit ni n'écrit aucun fichier en dehors de son dossier.",
+      "it": "Non legge né scrive file fuori dalla sua cartella."
+    },
+    "code": {
+      "es": "No ejecuta código: analiza la expresión y solo admite números, operadores y una lista cerrada de funciones matemáticas.",
+      "en": "It runs no code: it parses the expression and only accepts numbers, operators and a fixed list of math functions.",
+      "fr": "Elle n'exécute aucun code : elle analyse l'expression et n'accepte que des nombres, des opérateurs et une liste fermée de fonctions mathématiques.",
+      "it": "Non esegue codice: analizza l'espressione e accetta solo numeri, operatori e un elenco chiuso di funzioni matematiche."
+    }
+  },
+  "install": {
+    "posix": ["bash", "install.sh", "--home", "{target}", "--no-service", "-y"],
+    "windows": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "install.ps1", "-Home", "{target}", "-NoService", "-Yes"]
+  }
+}

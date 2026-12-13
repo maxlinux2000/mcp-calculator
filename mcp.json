@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "name": "calculator",
+  "display_name": {"es": "Calculadora", "en": "Calculator", "fr": "Calculatrice", "it": "Calcolatrice"},
+  "description": {
+    "es": "Calculadora exacta de 60 dígitos: aritmética, raíces, logaritmos y trigonometría sin alucinaciones",
+    "en": "Exact 60-digit calculator: arithmetic, roots, logarithms and trigonometry without hallucinations",
+    "fr": "Calculatrice exacte à 60 chiffres : arithmétique, racines, logarithmes et trigonométrie sans hallucinations",
+    "it": "Calcolatrice esatta a 60 cifre: aritmetica, radici, logaritmi e trigonometria senza allucinazioni"
+  },
+  "icon": "🧮",
+  "enabled": true,
+  "transport": "streamable-http",
+  "port": 10001,
+  "path": "/mcp",
+  "url": "http://127.0.0.1:10001/mcp"
+}
