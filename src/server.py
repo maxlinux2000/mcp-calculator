@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 maxlinux2000
 """
 Servidor MCP con una calculadora exacta, pensado para modelos pequeños.
 
@@ -48,186 +50,71 @@ MAX_FACTORIAL = 1000
 PI = Decimal("3.14159265358979323846264338327950288419716939937510582097494459")
 
 # ---------------------------------------------------------------- idioma
+# Los textos se escriben en español en el código; las traducciones están en
+# i18n/en.json, fr.json e it.json, con el texto español como clave.
 LANGS = ("es", "en", "fr", "it")
-
-MSG = {
-    "error":        {"es": "Error", "en": "Error", "fr": "Erreur", "it": "Errore"},
-    "domain":       {"es": "valor fuera del dominio de la función",
-                     "en": "value outside the function's domain",
-                     "fr": "valeur hors du domaine de la fonction",
-                     "it": "valore fuori dal dominio della funzione"},
-    "sqrt_neg":     {"es": "raíz cuadrada de un número negativo",
-                     "en": "square root of a negative number",
-                     "fr": "racine carrée d'un nombre négatif",
-                     "it": "radice quadrata di un numero negativo"},
-    "log_pos":      {"es": "el logaritmo exige un número positivo",
-                     "en": "the logarithm needs a positive number",
-                     "fr": "le logarithme exige un nombre positif",
-                     "it": "il logaritmo richiede un numero positivo"},
-    "log_base":     {"es": "base de logaritmo no válida",
-                     "en": "invalid logarithm base",
-                     "fr": "base de logarithme non valide",
-                     "it": "base del logaritmo non valida"},
-    "fact_int":     {"es": "el factorial exige un entero no negativo",
-                     "en": "factorial needs a non-negative integer",
-                     "fr": "la factorielle exige un entier positif ou nul",
-                     "it": "il fattoriale richiede un intero non negativo"},
-    "fact_max":     {"es": "factorial limitado a {n}",
-                     "en": "factorial is limited to {n}",
-                     "fr": "factorielle limitée à {n}",
-                     "it": "fattoriale limitato a {n}"},
-    "pow_big":      {"es": "exponente demasiado grande",
-                     "en": "exponent too large",
-                     "fr": "exposant trop grand",
-                     "it": "esponente troppo grande"},
-    "pow_invalid":  {"es": "potencia no válida (¿base negativa con exponente no entero?)",
-                     "en": "invalid power (negative base with a non-integer exponent?)",
-                     "fr": "puissance non valide (base négative avec un exposant non entier ?)",
-                     "it": "potenza non valida (base negativa con esponente non intero?)"},
-    "too_complex":  {"es": "expresión demasiado compleja",
-                     "en": "expression too complex",
-                     "fr": "expression trop complexe",
-                     "it": "espressione troppo complessa"},
-    "only_numbers": {"es": "solo se admiten números",
-                     "en": "only numbers are allowed",
-                     "fr": "seuls les nombres sont acceptés",
-                     "it": "sono ammessi solo numeri"},
-    "unknown_name": {"es": "nombre desconocido: {name}",
-                     "en": "unknown name: {name}",
-                     "fr": "nom inconnu : {name}",
-                     "it": "nome sconosciuto: {name}"},
-    "op_unsupported": {"es": "operador no admitido",
-                       "en": "operator not supported",
-                       "fr": "opérateur non pris en charge",
-                       "it": "operatore non supportato"},
-    "div_zero":     {"es": "división por cero",
-                     "en": "division by zero",
-                     "fr": "division par zéro",
-                     "it": "divisione per zero"},
-    "call_unsupported": {"es": "llamada no admitida",
-                         "en": "call not supported",
-                         "fr": "appel non pris en charge",
-                         "it": "chiamata non supportata"},
-    "unknown_func": {"es": "función desconocida: {name}",
-                     "en": "unknown function: {name}",
-                     "fr": "fonction inconnue : {name}",
-                     "it": "funzione sconosciuta: {name}"},
-    "nargs":        {"es": "número de argumentos incorrecto en {name}()",
-                     "en": "wrong number of arguments in {name}()",
-                     "fr": "nombre d'arguments incorrect dans {name}()",
-                     "it": "numero di argomenti errato in {name}()"},
-    "unsupported":  {"es": "expresión no admitida",
-                     "en": "expression not supported",
-                     "fr": "expression non prise en charge",
-                     "it": "espressione non supportata"},
-    "non_finite":   {"es": "resultado no finito",
-                     "en": "result is not finite",
-                     "fr": "résultat non fini",
-                     "it": "risultato non finito"},
-    "empty":        {"es": "expresión vacía",
-                     "en": "empty expression",
-                     "fr": "expression vide",
-                     "it": "espressione vuota"},
-    "too_long":     {"es": "expresión demasiado larga",
-                     "en": "expression too long",
-                     "fr": "expression trop longue",
-                     "it": "espressione troppo lunga"},
-    "malformed":    {"es": "expresión mal formada (usa punto decimal y paréntesis)",
-                     "en": "malformed expression (use a decimal point and parentheses)",
-                     "fr": "expression mal formée (utilisez le point décimal et des parenthèses)",
-                     "it": "espressione malformata (usa il punto decimale e le parentesi)"},
-    "invalid_op":   {"es": "operación no válida o resultado fuera de rango",
-                     "en": "invalid operation or result out of range",
-                     "fr": "opération non valide ou résultat hors limites",
-                     "it": "operazione non valida o risultato fuori intervallo"},
-}
-
-# Lo que lee el modelo: se elige al arrancar según KASAII_LANG (KASAII reinicia al cambiar de idioma).
-TOOL_TEXT = {
-    "es": {
-        "doc": ("Calculadora exacta. Úsala SIEMPRE para cualquier cuenta (sumas, raíces, potencias, logaritmos…) "
-                "en lugar de calcular de cabeza. Operadores: + - * / ** ^ % //. Funciones: sqrt cbrt exp ln log10 log2 "
-                "log(x,base) abs floor ceil round factorial sin cos tan asin acos atan (radianes) radians degrees min max pow. "
-                "Constantes: pi, e. Punto decimal."),
-        "expr": "Expresión matemática, p. ej. sqrt(123) o 2^10/3",
-        "dec": "Decimales del resultado (0-30)",
-    },
-    "en": {
-        "doc": ("Exact calculator. ALWAYS use it for any calculation (sums, roots, powers, logarithms…) "
-                "instead of computing in your head. Operators: + - * / ** ^ % //. Functions: sqrt cbrt exp ln log10 log2 "
-                "log(x,base) abs floor ceil round factorial sin cos tan asin acos atan (radians) radians degrees min max pow. "
-                "Constants: pi, e. Use a decimal point."),
-        "expr": "Math expression, e.g. sqrt(123) or 2^10/3",
-        "dec": "Decimal places in the result (0-30)",
-    },
-    "fr": {
-        "doc": ("Calculatrice exacte. Utilisez-la TOUJOURS pour tout calcul (sommes, racines, puissances, logarithmes…) "
-                "au lieu de calculer de tête. Opérateurs : + - * / ** ^ % //. Fonctions : sqrt cbrt exp ln log10 log2 "
-                "log(x,base) abs floor ceil round factorial sin cos tan asin acos atan (radians) radians degrees min max pow. "
-                "Constantes : pi, e. Point décimal (pas de virgule)."),
-        "expr": "Expression mathématique, par ex. sqrt(123) ou 2^10/3",
-        "dec": "Nombre de décimales du résultat (0-30)",
-    },
-    "it": {
-        "doc": ("Calcolatrice esatta. Usala SEMPRE per qualsiasi calcolo (somme, radici, potenze, logaritmi…) "
-                "invece di calcolare a mente. Operatori: + - * / ** ^ % //. Funzioni: sqrt cbrt exp ln log10 log2 "
-                "log(x,base) abs floor ceil round factorial sin cos tan asin acos atan (radianti) radians degrees min max pow. "
-                "Costanti: pi, e. Punto decimale (non la virgola)."),
-        "expr": "Espressione matematica, ad es. sqrt(123) o 2^10/3",
-        "dec": "Cifre decimali del risultato (0-30)",
-    },
-}
+I18N_DIR = Path(__file__).resolve().parent.parent / "i18n"
 
 
-def norm_lang(value) -> str | None:
-    """'fr-FR,fr;q=0.9' -> 'fr'. None si no es uno de los cuatro idiomas."""
-    if not value:
-        return None
-    first = str(value).split(",")[0].strip().lower()[:2]
-    return first if first in LANGS else None
-
-
-def system_lang() -> str | None:
-    for var in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
-        lang = norm_lang(os.environ.get(var))
-        if lang:
-            return lang
-    if os.name == "nt":
+def _load_i18n() -> dict:
+    tables = {}
+    for lang in LANGS[1:]:
         try:
-            import ctypes
-            primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
-            return {0x0A: "es", 0x09: "en", 0x0C: "fr", 0x10: "it"}.get(primary)
-        except Exception:
-            pass
-    try:
-        return norm_lang(locale.getlocale()[0])
-    except Exception:
-        return None
+            tables[lang] = json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            tables[lang] = {}
+    return tables
+
+
+I18N = _load_i18n()
+
+
+def tr(text: str, lang: str, **kw) -> str:
+    """Traduce `text` (español). Si falta la traducción: inglés y, si tampoco, español."""
+    if lang != "es":
+        text = I18N.get(lang, {}).get(text) or I18N["en"].get(text) or text
+    return text.format(**kw) if kw else text
+
+
+def tr_table(text: str) -> dict:
+    """{"es": ..., "en": ..., "fr": ..., "it": ...} para mcp.json."""
+    return {lang: tr(text, lang) for lang in LANGS}
+
+
+def norm_lang(value, default=None):
+    """'fr-FR,fr;q=0.9' -> 'fr'. Un idioma que no es uno de los cuatro se trata como inglés."""
+    if not value or not str(value).strip():
+        return default
+    first = str(value).split(",")[0].strip().lower()[:2]
+    return first if first in LANGS else "en"
 
 
 def default_lang() -> str:
-    """KASAII_LANG > idioma del sistema > inglés."""
-    return norm_lang(os.environ.get("KASAII_LANG")) or system_lang() or "en"
+    """KASAII_LANG al arrancar; sin ella, inglés."""
+    return norm_lang(os.environ.get("KASAII_LANG"), "en")
 
 
-def lang_from_headers(headers) -> str | None:
+def lang_from_headers(headers):
+    """X-Kasaii-Lang o Accept-Language de la llamada; None si no viene ninguna."""
     if headers is None:
         return None
     return norm_lang(headers.get("x-kasaii-lang")) or norm_lang(headers.get("accept-language"))
 
 
 class CalcError(Exception):
-    def __init__(self, key, **kw):
-        super().__init__(key)
-        self.key = key
+    """Error de cálculo; el mensaje se escribe en español y se traduce al responder."""
+
+    def __init__(self, msg, **kw):
+        super().__init__(msg)
+        self.msg = msg
         self.kw = kw
 
     def text(self, lang):
-        return MSG[self.key].get(lang, MSG[self.key]["en"]).format(**self.kw)
+        return tr(self.msg, lang, **self.kw)
 
 
-def _err(lang, key, **kw):
-    return f"{MSG['error'][lang]}: {CalcError(key, **kw).text(lang)}"
+def error_text(lang, msg, **kw):
+    return tr("Error: {msg}", lang, msg=tr(msg, lang, **kw))
 
 
 # ---------------------------------------------------------------- funciones
@@ -237,13 +124,13 @@ def _f(fn):
         try:
             return Decimal(repr(fn(float(x))))
         except (ValueError, OverflowError):
-            raise CalcError("domain")
+            raise CalcError("valor fuera del dominio de la función")
     return wrapper
 
 
 def _sqrt(x):
     if x < 0:
-        raise CalcError("sqrt_neg")
+        raise CalcError("raíz cuadrada de un número negativo")
     return x.sqrt()
 
 
@@ -256,13 +143,13 @@ def _cbrt(x):
 
 def _ln(x):
     if x <= 0:
-        raise CalcError("log_pos")
+        raise CalcError("el logaritmo exige un número positivo")
     return x.ln()
 
 
 def _log10(x):
     if x <= 0:
-        raise CalcError("log_pos")
+        raise CalcError("el logaritmo exige un número positivo")
     return x.log10()
 
 
@@ -274,7 +161,7 @@ def _log(x, base=None):
     if base is None:
         return _ln(x)
     if base <= 0 or base == 1:
-        raise CalcError("log_base")
+        raise CalcError("base de logaritmo no válida")
     return _ln(x) / _ln(base)
 
 
@@ -284,25 +171,25 @@ MAX_ROUND_DIGITS = 1000
 def _round(x, n=Decimal(0)):
     # Limitar ANTES de int(): int(1e999999) crea un entero de un millón de cifras (~40 s).
     if abs(n) > MAX_ROUND_DIGITS:
-        raise CalcError("too_complex")
+        raise CalcError("expresión demasiado compleja")
     return x.quantize(Decimal(1).scaleb(-int(n)), rounding=ROUND_HALF_UP)
 
 
 def _factorial(x):
     if x != x.to_integral_value() or x < 0:
-        raise CalcError("fact_int")
+        raise CalcError("el factorial exige un entero no negativo")
     if x > MAX_FACTORIAL:
-        raise CalcError("fact_max", n=MAX_FACTORIAL)
+        raise CalcError("factorial limitado a {n}", n=MAX_FACTORIAL)
     return Decimal(math.factorial(int(x)))
 
 
 def _pow(x, y):
     if abs(y) > MAX_EXP:
-        raise CalcError("pow_big")
+        raise CalcError("exponente demasiado grande")
     try:
         return x ** y
     except DecimalException:
-        raise CalcError("pow_invalid")
+        raise CalcError("potencia no válida (¿base negativa con exponente no entero?)")
 
 
 FUNCS = {
@@ -329,14 +216,14 @@ class _Eval:
     def visit(self, node):
         self.nodes += 1
         if self.nodes > MAX_NODES:
-            raise CalcError("too_complex")
+            raise CalcError("expresión demasiado compleja")
 
         if isinstance(node, ast.Expression):
             return self.visit(node.body)
 
         if isinstance(node, ast.Constant):
             if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
-                raise CalcError("only_numbers")
+                raise CalcError("solo se admiten números")
             text = ast.get_source_segment(self.src, node) or str(node.value)
             try:
                 return Decimal(text.replace("_", ""))
@@ -348,7 +235,7 @@ class _Eval:
                 return PI
             if node.id == "e":
                 return Decimal(1).exp()
-            raise CalcError("unknown_name", name=node.id)
+            raise CalcError("nombre desconocido: {name}", name=node.id)
 
         if isinstance(node, ast.UnaryOp):
             v = self.visit(node.operand)
@@ -356,7 +243,7 @@ class _Eval:
                 return -v
             if isinstance(node.op, ast.UAdd):
                 return +v
-            raise CalcError("op_unsupported")
+            raise CalcError("operador no admitido")
 
         if isinstance(node, ast.BinOp):
             a, b = self.visit(node.left), self.visit(node.right)
@@ -368,7 +255,7 @@ class _Eval:
             if isinstance(op, ast.Mult):
                 return a * b
             if isinstance(op, (ast.Div, ast.FloorDiv, ast.Mod)) and b == 0:
-                raise CalcError("div_zero")
+                raise CalcError("división por cero")
             if isinstance(op, ast.Div):
                 return a / b
             if isinstance(op, ast.FloorDiv):
@@ -377,21 +264,21 @@ class _Eval:
                 return a % b
             if isinstance(op, ast.Pow):
                 return _pow(a, b)
-            raise CalcError("op_unsupported")
+            raise CalcError("operador no admitido")
 
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.keywords:
-                raise CalcError("call_unsupported")
+                raise CalcError("llamada no admitida")
             fn = FUNCS.get(node.func.id)
             if fn is None:
-                raise CalcError("unknown_func", name=node.func.id)
+                raise CalcError("función desconocida: {name}", name=node.func.id)
             args = [self.visit(a) for a in node.args]
             try:
                 return fn(*args)
             except TypeError:
-                raise CalcError("nargs", name=node.func.id)
+                raise CalcError("número de argumentos incorrecto en {name}()", name=node.func.id)
 
-        raise CalcError("unsupported")
+        raise CalcError("expresión no admitida")
 
 
 def _normalize(expr: str) -> str:
@@ -405,7 +292,7 @@ def _normalize(expr: str) -> str:
 
 def _format(x: Decimal, decimals: int) -> str:
     if x.is_nan() or x.is_infinite():
-        raise CalcError("non_finite")
+        raise CalcError("resultado no finito")
     if x == x.to_integral_value() and abs(x) < Decimal(10) ** 59:
         return str(int(x))          # enteros exactos (hasta 59 dígitos)
     ax = abs(x)
@@ -425,15 +312,15 @@ def evaluar(expresion: str, decimales: int = 10, lang: str = "es") -> str:
     lang = lang if lang in LANGS else "en"
     try:
         if not isinstance(expresion, str) or not expresion.strip():
-            raise CalcError("empty")
+            raise CalcError("expresión vacía")
         if len(expresion) > MAX_LEN:
-            raise CalcError("too_long")
+            raise CalcError("expresión demasiado larga")
         decimales = max(0, min(30, int(decimales)))
         src = _normalize(expresion)
         try:
             tree = ast.parse(src, mode="eval")
         except SyntaxError:
-            raise CalcError("malformed")
+            raise CalcError("expresión mal formada (usa punto decimal y paréntesis)")
         with localcontext() as ctx:
             ctx.prec = PRECISION
             ctx.Emax = 1_000_000
@@ -447,9 +334,9 @@ def evaluar(expresion: str, decimales: int = 10, lang: str = "es") -> str:
             shown = shown.replace("**", "^").replace("*", "×")
             return f"{shown} = {_format(result, decimales)}"   # dentro del contexto de precisión
     except CalcError as e:
-        return f"{MSG['error'][lang]}: {e.text(lang)}"
+        return tr("Error: {msg}", lang, msg=e.text(lang))
     except (DecimalException, ValueError, ArithmeticError):
-        return _err(lang, "invalid_op")
+        return error_text(lang, "operación no válida o resultado fuera de rango")
 
 
 # ---------------------------------------------------------------- Origin de extensiones
@@ -508,15 +395,10 @@ DEFAULT_PORT = 10001
 PORT_TRIES = 20          # si el preferido está ocupado: preferido+1 … preferido+20, luego uno al azar
 MCP_PATH = "/mcp"
 ICON = "🧮"
-DISPLAY_NAME = {"es": "Calculadora", "en": "Calculator", "fr": "Calculatrice", "it": "Calcolatrice"}
-DESCRIPTION = {
-    "es": "Calculadora exacta de 60 dígitos: aritmética, raíces, logaritmos y trigonometría sin alucinaciones",
-    "en": "Exact 60-digit calculator: arithmetic, roots, logarithms and trigonometry without hallucinations",
-    "fr": "Calculatrice exacte à 60 chiffres : arithmétique, racines, logarithmes et trigonométrie sans hallucinations",
-    "it": "Calcolatrice esatta a 60 cifre: aritmetica, radici, logaritmi e trigonometria senza allucinazioni",
-}
+DISPLAY_NAME = "Calculadora"
+DESCRIPTION = "Calculadora exacta de 60 dígitos: aritmética, raíces, logaritmos y trigonometría sin alucinaciones"
 # Valores que escribían versiones anteriores: se sustituyen por las tablas por idioma.
-LEGACY = {"display_name": {"Calculadora"}, "description": {DESCRIPTION["es"]}}
+LEGACY = {"display_name": {DISPLAY_NAME}, "description": {DESCRIPTION}}
 
 
 def log(msg: str) -> None:
@@ -647,7 +529,7 @@ def merge_config(cfg: dict, host: str, port: int, token: str) -> dict:
         # Solo se sustituyen los textos simples que escribían versiones anteriores;
         # una tabla por idioma (dict) se deja como está.
         if key not in data or (isinstance(data[key], str) and data[key] in LEGACY[key]):
-            data[key] = table
+            data[key] = tr_table(table)
     data.setdefault("icon", ICON)
     data.setdefault("enabled", True)
     url_host = "127.0.0.1" if host in ("", "0.0.0.0") else host
@@ -667,6 +549,13 @@ def write_mcp_json(cfg: dict, host: str, port: int, token: str) -> str:
     return data["url"]
 
 
+# Lo que lee el modelo: se elige al arrancar según KASAII_LANG (KASAII reinicia al cambiar de idioma).
+TOOL_DOC = ("Calculadora exacta. Úsala SIEMPRE para cualquier cuenta (sumas, raíces, potencias, logaritmos…) en l"
+    "ugar de calcular de cabeza. Operadores: + - * / ** ^ % //. Funciones: sqrt cbrt exp ln log10 log2 lo"
+    "g(x,base) abs floor ceil round factorial sin cos tan asin acos atan (radianes) radians degrees min m"
+    "ax pow. Constantes: pi, e. Punto decimal.")
+
+
 def build_mcp(host: str, port: int, lang: str):
     from typing import Annotated
 
@@ -674,7 +563,11 @@ def build_mcp(host: str, port: int, lang: str):
     from mcp.server.fastmcp import Context, FastMCP
     from pydantic import Field
 
-    text = TOOL_TEXT[lang]
+    text = {
+        "doc": tr(TOOL_DOC, lang),
+        "expr": tr("Expresión matemática, p. ej. sqrt(123) o 2^10/3", lang),
+        "dec": tr("Decimales del resultado (0-30)", lang),
+    }
 
     async def calcular(
         expresion: Annotated[str, Field(description=text["expr"])],
@@ -737,9 +630,9 @@ def selftest() -> int:
         ("2^10/4", "es", "2^10/4 = 256"),
         ("1/0", "es", "Error: división por cero"),
         ("1/0", "en", "Error: division by zero"),
-        ("1/0", "fr", "Erreur: division par zéro"),
+        ("1/0", "fr", "Erreur : division par zéro"),
         ("1/0", "it", "Errore: divisione per zero"),
-        ("sqrt(-1)", "fr", "Erreur: racine carrée d'un nombre négatif"),
+        ("sqrt(-1)", "fr", "Erreur : racine carrée d'un nombre négatif"),
         ("__import__('os')", "en", "Error: unknown function: __import__"),
         ("asin(2)", "it", "Errore: valore fuori dal dominio della funzione"),
     ]
@@ -749,11 +642,10 @@ def selftest() -> int:
         if obtenido != esperado:
             fallos += 1
             print(f"FALLO: {expr!r} [{lang}] -> {obtenido!r} (esperado {esperado!r})")
-    for key, table in MSG.items():
-        missing = [lg for lg in LANGS if lg not in table]
-        if missing:
+    for lang in LANGS[1:]:
+        if not I18N.get(lang):
             fallos += 1
-            print(f"FALLO: faltan traducciones de {key}: {missing}")
+            print(f"FALLO: no se pudo leer {I18N_DIR / (lang + '.json')}")
     # Expresiones que podrían dejar el servidor colgado: deben responder al momento.
     lentas = ["round(1, 1e999999)", "round(1, -1e999999)", "round(1e999999, 5)", "9^9^9^9",
               "factorial(1e999999)", "exp(1e999999)", "1e999999 % 7", "1e999999 // 3",
@@ -769,7 +661,7 @@ def selftest() -> int:
 
     # El mcp.json de la carpeta (o la plantilla) y uno de una versión antigua se pueden reescribir.
     muestras = [read_config(),
-                {"name": "calculator", "display_name": "Calculadora", "description": DESCRIPTION["es"],
+                {"name": "calculator", "display_name": "Calculadora", "description": DESCRIPTION,
                  "enabled": False, "auth": {"type": "none"}, "extra": 1},
                 {"display_name": {"es": "Mi calc"}, "description": ["raro"], "icon": "🔢"}]
     for cfg in muestras:

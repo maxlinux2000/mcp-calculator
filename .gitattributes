@@ -1,0 +1,6 @@
+# Finales de línea fijos (contrato KASAII): LF en .sh, CRLF en .bat y .ps1.
+* text=auto eol=lf
+*.sh  text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary

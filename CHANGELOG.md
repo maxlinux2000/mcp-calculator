@@ -1,5 +1,19 @@
 # Cambios
 
+## 1.1.0 — contrato de KASAII del 17 de diciembre
+
+- Licencia GPL-3.0-or-later: `LICENSE`, cabeceras SPDX, `THIRD_PARTY.md` y `license` en `kasaii.json`.
+- El entorno `.venv` se crea con `KASAII_PYTHON` cuando KASAII lo indica.
+- Python ya no figura en `requirements.programs` (lo pone KASAII), así que la calculadora no va al grupo «extra».
+- Windows: el parámetro del instalador es `-Target` (antes `-Home`, reservado en PowerShell).
+- Traducciones en `i18n/en.json`, `fr.json` e `it.json` con el español como clave, y `tools/check_i18n.py`,
+  que falla si falta o sobra una clave. Un idioma desconocido se trata como inglés; sin `KASAII_LANG`, inglés.
+- «Erreur : …» con el espacio del francés.
+- README en español, inglés, francés e italiano; documentación técnica en `docs/desarrollo.md`.
+- `.gitattributes` (LF en `.sh`, CRLF en `.bat`/`.ps1`), prueba de humo multiplataforma (`tools/smoke_test.py`)
+  y CI en Ubuntu x64 y ARM64, macOS y Windows.
+- `install.bat` ya no hace `pause` cuando lo llama otro programa.
+
 ## 1.0.0 — primera versión para la tienda de KASAII
 
 - Ficha de la tienda (`kasaii.json`) e icono (`assets/icon.svg`).

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 maxlinux2000
 # =============================================================================
 #  install.sh — MCP Calculadora · Linux y macOS
 #
-#  Busca un Python 3.10 o superior y le pasa todo a installer/install.py.
+#  Busca un Python 3.10 o superior (primero KASAII_PYTHON) y le pasa todo a
+#  installer/install.py.
 #
 #  Uso:
 #    ./install.sh                       instala o actualiza (pregunta antes)
@@ -14,27 +17,29 @@
 #    ./install.sh --uninstall           para y borra la carpeta y su arranque automático
 #    ./install.sh --dry-run             solo muestra qué haría
 #  Otras: --ia-dir DIR, --python RUTA, --lang es|en|fr|it, --no-service (no hace nada).
-#  Entorno: IA_DIR, KASAII=1, KASAII_TARGET, KASAII_LANG, PYTHON.
+#  Entorno: KASAII_PYTHON, IA_DIR, KASAII=1, KASAII_TARGET, KASAII_LANG, PYTHON.
 # =============================================================================
-# Compatible con el bash 3.2 de macOS.
+# Compatible con el bash 3.2 de macOS. Sin readlink -f, sed -i ni grep -P.
 set -u
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 
-case "${1:-}" in -h|--help) sed -n '2,/^# ====*$/p' "$0" | sed '1d;$d' | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+case "${1:-}" in -h|--help) sed -n '4,/^# ====*$/p' "$0" | sed '1d;$d' | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 
-PY="${PYTHON:-}"
+py_ok() { "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; }
+
+# 1) --python RUTA  2) KASAII_PYTHON  3) PYTHON  4) búsqueda
+PY=""
 prev=""
 for a in "$@"; do
   [ "$prev" = "--python" ] && PY="$a"
   prev="$a"
 done
-
-py_ok() { "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; }
-
-if [ -n "$PY" ] && ! py_ok "$PY"; then
-  echo "❌ $PY: Python >= 3.10 ?" >&2
+for cand in "$PY" "${KASAII_PYTHON:-}" "${PYTHON:-}"; do
+  [ -n "$cand" ] || continue
+  if py_ok "$cand"; then PY="$cand"; break; fi
+  echo "⚠ $cand: Python < 3.10 ?" >&2
   PY=""
-fi
+done
 if [ -z "$PY" ]; then
   for c in python3.13 python3.12 python3.11 python3.10 \
            /opt/homebrew/bin/python3 /usr/local/bin/python3 \
@@ -48,15 +53,19 @@ if [ -z "$PY" ]; then
 fi
 
 if [ -z "$PY" ]; then
-  lang="${KASAII_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}}"
+  # Idioma: --lang > KASAII_LANG > inglés. El texto está en i18n/<idioma>.json (clave en español).
+  lang="${KASAII_LANG:-en}"
+  prev=""
+  for a in "$@"; do [ "$prev" = "--lang" ] && lang="$a"; prev="$a"; done
+  lang="$(printf '%s' "$lang" | cut -c1-2 | tr '[:upper:]' '[:lower:]')"
+  case "$lang" in es|fr|it) ;; *) lang=en ;; esac
+  msg="Hace falta Python 3.10 o superior. Instálalo y vuelve a ejecutar el instalador:"
+  if [ "$lang" != es ] && [ -f "$HERE/i18n/$lang.json" ]; then
+    line="$(grep -F "\"$msg\":" "$HERE/i18n/$lang.json" | head -n 1)"
+    [ -n "$line" ] && msg="$(printf '%s\n' "$line" | sed 's/.*": "//; s/",\{0,1\} *$//')"
+  fi
   if [ "$(uname -s)" = Darwin ]; then how="brew install python  /  https://www.python.org/downloads/macos/"
   else how="sudo apt install python3 python3-venv  (Debian/Ubuntu)  /  sudo dnf install python3  (Fedora)"; fi
-  case "$lang" in
-    es*) msg="Hace falta Python 3.10 o superior. Instálalo y vuelve a ejecutar el instalador:" ;;
-    fr*) msg="Python 3.10 ou plus récent est nécessaire. Installez-le puis relancez l'installateur :" ;;
-    it*) msg="Serve Python 3.10 o superiore. Installalo e riesegui l'installatore:" ;;
-    *)   msg="Python 3.10 or newer is required. Install it and run the installer again:" ;;
-  esac
   echo "❌ $msg $how"
   exit 1
 fi

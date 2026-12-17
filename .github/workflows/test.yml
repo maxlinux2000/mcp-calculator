@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 maxlinux2000
+#
+# Prueba la calculadora como la instala y la arranca KASAII, en los sistemas del contrato.
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  i18n:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traducciones completas (es, en, fr, it)
+        run: python3 tools/check_i18n.py
+      - name: Finales de línea (LF en .sh, CRLF en .bat/.ps1)
+        run: |
+          set -e
+          for f in *.sh; do ! grep -q $'\r' "$f" || { echo "CRLF en $f"; exit 1; }; done
+          for f in *.bat *.ps1; do
+            n=$(wc -l < "$f"); c=$(grep -c $'\r$' "$f" || true)
+            [ "$n" = "$c" ] || { echo "$f no usa CRLF"; exit 1; }
+          done
+      - name: kasaii.json válido
+        run: python3 -c "import json; k=json.load(open('kasaii.json')); assert k['license']=='GPL-3.0-or-later'; print(k['id'], k['version'])"
+
+  install:
+    needs: i18n
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      KASAII: "1"
+      KASAII_LANG: es
+      KASAII_VERSION: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        id: py
+        with:
+          python-version: "3.12"
+
+      # Linux y macOS: /bin/bash (3.2 en macOS) y el lanzador con /bin/sh (dash en Ubuntu)
+      - name: Instalar como la tienda (Linux/macOS)
+        if: runner.os != 'Windows'
+        env:
+          KASAII_PYTHON: ${{ steps.py.outputs.python-path }}
+        run: |
+          export IA_DIR="$RUNNER_TEMP/IA" KASAII_TARGET="$RUNNER_TEMP/IA/MCP/calculator"
+          /bin/bash install.sh --home "$KASAII_TARGET" --no-service -y < /dev/null
+      - name: Prueba de humo (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: python3 tools/smoke_test.py "$RUNNER_TEMP/IA/MCP/calculator"
+      - name: Reinstalar encima y desinstalar (Linux/macOS)
+        if: runner.os != 'Windows'
+        env:
+          KASAII_PYTHON: ${{ steps.py.outputs.python-path }}
+        run: |
+          D="$RUNNER_TEMP/IA/MCP/calculator"
+          echo '{"version":"ci"}' > "$D/.kasaii-installed.json"
+          /bin/bash install.sh --home "$D" --no-service -y --token < /dev/null
+          test -f "$D/.kasaii-installed.json"
+          grep -q '^MCP_CALCULATOR_TOKEN=' "$D/mcp-calculator.env"
+          /bin/bash install.sh --home "$D" --uninstall -y < /dev/null
+          test ! -e "$D"
+
+      # Windows: Windows PowerShell 5.1 (powershell.exe), como lo llama KASAII
+      - name: Instalar como la tienda (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          KASAII_PYTHON: ${{ steps.py.outputs.python-path }}
+        run: |
+          $env:IA_DIR = "$env:RUNNER_TEMP\IA"
+          $env:KASAII_TARGET = "$env:RUNNER_TEMP\IA\MCP\calculator"
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Target $env:KASAII_TARGET -NoService
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prueba de humo (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          python tools\smoke_test.py "$env:RUNNER_TEMP\IA\MCP\calculator"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Reinstalar encima y desinstalar (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          KASAII_PYTHON: ${{ steps.py.outputs.python-path }}
+        run: |
+          $D = "$env:RUNNER_TEMP\IA\MCP\calculator"
+          Set-Content -LiteralPath "$D\.kasaii-installed.json" -Value '{"version":"ci"}'
+          cmd /c install.bat -Target $D -NoService -Yes -Token
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$D\.kasaii-installed.json")) { throw "se borró .kasaii-installed.json" }
+          if (-not (Select-String -LiteralPath "$D\mcp-calculator.env" -Pattern '^MCP_CALCULATOR_TOKEN=' -Quiet)) { throw "sin token" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Target $D -Uninstall -Yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path $D) { throw "la carpeta sigue ahí" }
+
+      - name: Registro del servidor
+        if: always()
+        shell: bash
+        run: cat "$RUNNER_TEMP"/IA/MCP/smoke-calculator.log 2>/dev/null || true

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "calculator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "es": "Calculadora",
     "en": "Calculator",
@@ -23,7 +23,12 @@
   "emoji": "🧮",
   "icon": "assets/icon.svg",
   "category": "utilities",
-  "tags": ["calculadora", "calculator", "matemáticas", "math"],
+  "tags": [
+    "calculadora",
+    "calculator",
+    "matemáticas",
+    "math"
+  ],
   "tools": [
     {
       "name": "calcular",
@@ -34,22 +39,38 @@
         "it": "Calcola un'espressione matematica con 60 cifre di precisione"
       },
       "examples": {
-        "es": ["¿Cuánto es la raíz cuadrada de 2 con 20 decimales?", "Si pago 1250 € al mes durante 30 años, ¿cuánto pago en total?"],
-        "en": ["What is the square root of 2 to 20 decimal places?", "If I pay $1250 a month for 30 years, how much do I pay in total?"],
-        "fr": ["Quelle est la racine carrée de 2 avec 20 décimales ?", "Si je paie 1250 € par mois pendant 30 ans, combien je paie au total ?"],
-        "it": ["Quanto fa la radice quadrata di 2 con 20 decimali?", "Se pago 1250 € al mese per 30 anni, quanto pago in totale?"]
+        "es": [
+          "¿Cuánto es la raíz cuadrada de 2 con 20 decimales?",
+          "Si pago 1250 € al mes durante 30 años, ¿cuánto pago en total?"
+        ],
+        "en": [
+          "What is the square root of 2 to 20 decimal places?",
+          "If I pay $1250 a month for 30 years, how much do I pay in total?"
+        ],
+        "fr": [
+          "Quelle est la racine carrée de 2 avec 20 décimales ?",
+          "Si je paie 1250 € par mois pendant 30 ans, combien je paie au total ?"
+        ],
+        "it": [
+          "Quanto fa la radice quadrata di 2 con 20 decimali?",
+          "Se pago 1250 € al mese per 30 anni, quanto pago in totale?"
+        ]
       }
     }
   ],
   "requirements": {
-    "os": ["linux", "macos", "windows"],
+    "os": [
+      "linux",
+      "macos",
+      "windows"
+    ],
     "ram_gb": 0.1,
     "disk_gb": 0.1,
-    "programs": [
-      {"name": "Python 3.10+", "bundled": false}
-    ]
+    "programs": []
   },
-  "setup": {"needed": false},
+  "setup": {
+    "needed": false
+  },
   "permissions": {
     "network": {
       "es": "Solo durante la instalación, para descargar sus dependencias de Python. Después solo escucha en este equipo (127.0.0.1).",
@@ -71,7 +92,27 @@
     }
   },
   "install": {
-    "posix": ["bash", "install.sh", "--home", "{target}", "--no-service", "-y"],
-    "windows": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "install.ps1", "-Home", "{target}", "-NoService", "-Yes"]
-  }
+    "posix": [
+      "bash",
+      "install.sh",
+      "--home",
+      "{target}",
+      "--no-service",
+      "-y"
+    ],
+    "windows": [
+      "powershell",
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      "install.ps1",
+      "-Target",
+      "{target}",
+      "-NoService",
+      "-Yes"
+    ]
+  },
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/maxlinux2000/mcp-calculator"
 }

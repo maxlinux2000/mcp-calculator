@@ -1,12 +1,14 @@
-﻿<#
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 maxlinux2000
+<#
  install.ps1 — MCP Calculadora · Windows
 
- Busca un Python 3.10 o superior y le pasa todo a installer\install.py.
+ Busca un Python 3.10 o superior (primero KASAII_PYTHON) y le pasa todo a installer\install.py.
 
  Uso (install.bat hace lo mismo y sirve con doble clic):
    install.bat                        instala o actualiza (pregunta antes)
    install.bat -Yes                   sin preguntas
-   powershell -ExecutionPolicy Bypass -File install.ps1 -Home DIR -NoService -Yes   (tienda de KASAII)
+   powershell -ExecutionPolicy Bypass -File install.ps1 -Target DIR -NoService   (tienda de KASAII)
    install.bat -Token                 activa auth bearer (genera un token)
    install.bat -TokenValue XYZ        activa auth bearer con ese token
    install.bat -Service               además, arranque al iniciar sesión (uso sin KASAII)
@@ -14,15 +16,15 @@
    install.bat -Uninstall             para y borra la carpeta y su arranque automático
    install.bat -DryRun                solo muestra qué haría
  Otras: -IaDir DIR, -Python RUTA, -Lang es|en|fr|it, -NoService (no hace nada).
- Entorno: IA_DIR, KASAII=1, KASAII_TARGET, KASAII_LANG.
+ Entorno: KASAII_PYTHON, IA_DIR, KASAII=1, KASAII_TARGET, KASAII_LANG.
+ El parámetro se llama -Target: $Home es una variable reservada de PowerShell.
 #>
 [CmdletBinding()]
 param(
-    # -Home como en el contrato; la variable no puede llamarse $Home (es la automática de PowerShell).
-    [Alias('Home')][string]$Target,
+    [string]$Target,
     [string]$IaDir,
     [string]$Python,
-    [Alias('y')][switch]$Yes,
+    [switch]$Yes,
     [switch]$Token,
     [string]$TokenValue,
     [switch]$Service,
@@ -56,7 +58,9 @@ function Invoke-Quiet([string]$Exe, [string[]]$Arguments) {
 function Find-Python {
     $probe = 'import sys, venv; print(sys.executable); sys.exit(0 if sys.version_info >= (3, 10) else 1)'
     $candidates = @()
+    # 1) -Python  2) KASAII_PYTHON  3) lanzador py  4) python / python3 del PATH
     if ($Python) { $candidates += , @($Python) }
+    if ($env:KASAII_PYTHON) { $candidates += , @($env:KASAII_PYTHON) }
     foreach ($v in @('-3.13', '-3.12', '-3.11', '-3.10', '-3')) { $candidates += , @('py', $v) }
     $candidates += , @('python')
     $candidates += , @('python3')
@@ -76,21 +80,24 @@ function Find-Python {
 
 $py = Find-Python
 if (-not $py) {
+    # Idioma: -Lang > KASAII_LANG > inglés. El texto está en i18n\<idioma>.json (clave en español).
     $l = $Lang
     if (-not $l) { $l = $env:KASAII_LANG }
-    if (-not $l) { try { $l = (Get-UICulture).TwoLetterISOLanguageName } catch { $l = 'en' } }
-    $how = 'https://www.python.org/downloads/windows/  (Add python.exe to PATH)  /  Microsoft Store'
-    switch -Wildcard ($l) {
-        'es*'   { $msg = 'Hace falta Python 3.10 o superior. Instálalo y vuelve a ejecutar el instalador:' }
-        'fr*'   { $msg = "Python 3.10 ou plus récent est nécessaire. Installez-le puis relancez l'installateur :" }
-        'it*'   { $msg = "Serve Python 3.10 o superiore. Installalo e riesegui l'installatore:" }
-        default { $msg = 'Python 3.10 or newer is required. Install it and run the installer again:' }
+    if ($l) { $l = $l.Substring(0, [Math]::Min(2, $l.Length)).ToLower() }
+    if (@('es', 'fr', 'it') -notcontains $l) { $l = 'en' }
+    $msg = 'Hace falta Python 3.10 o superior. Instálalo y vuelve a ejecutar el instalador:'
+    if ($l -ne 'es') {
+        try {
+            $table = Get-Content -LiteralPath (Join-Path (Join-Path $Here 'i18n') "$l.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+            $prop = $table.PSObject.Properties[$msg]
+            if ($prop -and $prop.Value) { $msg = $prop.Value }
+        } catch { }
     }
-    Write-Host "ERROR: $msg $how"
+    Write-Host "ERROR: $msg https://www.python.org/downloads/windows/  (Add python.exe to PATH)  /  Microsoft Store"
     exit 1
 }
 
-$argv = @('-X', 'utf8', (Join-Path $Here 'installer\install.py'))
+$argv = @('-X', 'utf8', (Join-Path (Join-Path $Here 'installer') 'install.py'))
 if ($Target)     { $argv += @('--home', $Target) }
 if ($IaDir)      { $argv += @('--ia-dir', $IaDir) }
 if ($Yes)        { $argv += '-y' }

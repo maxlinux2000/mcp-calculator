@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 maxlinux2000
 """
 Instalador del MCP Calculadora (Linux, macOS y Windows).
 
@@ -10,12 +12,12 @@ Cumple el contrato de KASAII:
 - --home <carpeta> (o KASAII_TARGET) = carpeta de destino; por defecto IA_DIR/MCP/calculator.
 - Sin servicios por defecto (--service es opcional) y quita los de versiones anteriores.
 - Reinstalable encima: conserva mcp.json, mcp-calculator.env (token), .kasaii-installed.json.
-- Mensajes en KASAII_LANG (es, en, fr, it); si no está, el idioma del sistema; si no, inglés.
+- Mensajes en --lang o KASAII_LANG (es, en, fr, it); si no, inglés. Traducciones en i18n/.
+- Crea .venv con el Python que lo ejecuta: install.sh / install.ps1 eligen KASAII_PYTHON primero.
 - Código de salida 0 solo si todo ha ido bien; si falla, el último mensaje dice por qué.
 """
 import argparse
 import json
-import locale
 import os
 import plistlib
 import secrets
@@ -47,165 +49,57 @@ WIN_OLD_STARTUP = [f"{b}.{e}" for b in ("mcp-calculator", "maple-calc-mcp") for 
 
 # Ficheros que se copian (origen en el paquete -> destino en la carpeta del servidor).
 FILES = [
-    ("src/server.py", "src/server.py", 0o644),
-    (f"{LAUNCHER}.sh", f"{LAUNCHER}.sh", 0o755),
-    (f"{LAUNCHER}.bat", f"{LAUNCHER}.bat", 0o644),
-    ("kasaii.json", "kasaii.json", 0o644),
-    ("README.md", "README.md", 0o644),
+    (("src", "server.py"), 0o644),
+    ((f"{LAUNCHER}.sh",), 0o755),
+    ((f"{LAUNCHER}.bat",), 0o644),
+    (("kasaii.json",), 0o644),
+    (("LICENSE",), 0o644),
+    (("README.md",), 0o644),
+    (("i18n", "en.json"), 0o644),
+    (("i18n", "fr.json"), 0o644),
+    (("i18n", "it.json"), 0o644),
 ]
 LEGACY_FILES = ["run.sh", "common.sh", "mcp_calculator.py"]
 LEGACY_DIRS = ["venv"]
 
 # ---------------------------------------------------------------- textos
+# Los mensajes se escriben en español; las traducciones están en i18n/<idioma>.json
+# con el texto español como clave (las comprueba tools/check_i18n.py).
 LANGS = ("es", "en", "fr", "it")
-T = {
-    "title": {"es": "Instalador MCP Calculadora {ver}", "en": "MCP Calculator installer {ver}",
-              "fr": "Installateur MCP Calculatrice {ver}", "it": "Installatore MCP Calcolatrice {ver}"},
-    "target": {"es": "Destino", "en": "Target", "fr": "Destination", "it": "Destinazione"},
-    "auth": {"es": "Auth", "en": "Auth", "fr": "Auth", "it": "Auth"},
-    "auth_bearer": {"es": "bearer (token en {f})", "en": "bearer (token in {f})",
-                    "fr": "bearer (jeton dans {f})", "it": "bearer (token in {f})"},
-    "auth_same": {"es": "sin cambios", "en": "unchanged", "fr": "inchangée", "it": "invariata"},
-    "service": {"es": "Servicio", "en": "Service", "fr": "Service", "it": "Servizio"},
-    "service_yes": {"es": "sí (uso sin KASAII)", "en": "yes (for use without KASAII)",
-                    "fr": "oui (usage sans KASAII)", "it": "sì (uso senza KASAII)"},
-    "service_no": {"es": "no (lo arranca KASAII)", "en": "no (KASAII starts it)",
-                   "fr": "non (KASAII le démarre)", "it": "no (lo avvia KASAII)"},
-    "dry_run": {"es": "(simulación: no se cambia nada)", "en": "(dry run: nothing is changed)",
-                "fr": "(simulation : rien n'est modifié)", "it": "(simulazione: non si modifica nulla)"},
-    "q_install": {"es": "¿Instalar?", "en": "Install?", "fr": "Installer ?", "it": "Installare?"},
-    "q_continue": {"es": "¿Continuar?", "en": "Continue?", "fr": "Continuer ?", "it": "Continuare?"},
-    "yes_no": {"es": "[s/N]", "en": "[y/N]", "fr": "[o/N]", "it": "[s/N]"},
-    "cancelled": {"es": "Cancelado.", "en": "Cancelled.", "fr": "Annulé.", "it": "Annullato."},
-    "need_yes": {"es": "No hay terminal para preguntar: usa -y.",
-                 "en": "No terminal to ask questions: use -y.",
-                 "fr": "Pas de terminal pour poser des questions : utilisez -y.",
-                 "it": "Nessun terminale per le domande: usa -y."},
-    "not_root": {"es": "No lo ejecutes como root ni con sudo: se instala en tu usuario.",
-                 "en": "Do not run it as root or with sudo: it installs for your user.",
-                 "fr": "Ne l'exécutez pas en root ni avec sudo : il s'installe pour votre utilisateur.",
-                 "it": "Non eseguirlo come root né con sudo: si installa per il tuo utente."},
-    "missing_file": {"es": "Paquete incompleto: falta {f}.", "en": "Incomplete package: {f} is missing.",
-                     "fr": "Paquet incomplet : {f} est manquant.", "it": "Pacchetto incompleto: manca {f}."},
-    "outside_mcp": {"es": "AVISO: {d} no está dentro de una carpeta MCP; KASAII solo busca servidores en IA_DIR/MCP/.",
-                    "en": "WARNING: {d} is not inside an MCP folder; KASAII only looks for servers in IA_DIR/MCP/.",
-                    "fr": "ATTENTION : {d} n'est pas dans un dossier MCP ; KASAII ne cherche les serveurs que dans IA_DIR/MCP/.",
-                    "it": "ATTENZIONE: {d} non è in una cartella MCP; KASAII cerca i server solo in IA_DIR/MCP/."},
-    "rm_service": {"es": "Quitando el servicio de una versión anterior: {s}",
-                   "en": "Removing a service from a previous version: {s}",
-                   "fr": "Suppression d'un service d'une version précédente : {s}",
-                   "it": "Rimozione di un servizio di una versione precedente: {s}"},
-    "rm_manual": {"es": "AVISO: no se puede quitar {s} sin permisos de administrador. Hazlo a mano: {cmd}",
-                  "en": "WARNING: {s} cannot be removed without administrator rights. Do it by hand: {cmd}",
-                  "fr": "ATTENTION : impossible de supprimer {s} sans droits d'administrateur. Faites-le à la main : {cmd}",
-                  "it": "ATTENZIONE: impossibile rimuovere {s} senza diritti di amministratore. Fallo a mano: {cmd}"},
-    "stopping": {"es": "Parando la calculadora en marcha...", "en": "Stopping the running calculator...",
-                 "fr": "Arrêt de la calculatrice en cours...", "it": "Arresto della calcolatrice in esecuzione..."},
-    "copying": {"es": "Copiando ficheros...", "en": "Copying files...",
-                "fr": "Copie des fichiers...", "it": "Copia dei file..."},
-    "keep_json": {"es": "mcp.json existente: se conserva (el servidor lo actualiza al arrancar).",
-                  "en": "Existing mcp.json kept (the server updates it when it starts).",
-                  "fr": "mcp.json existant conservé (le serveur le met à jour au démarrage).",
-                  "it": "mcp.json esistente mantenuto (il server lo aggiorna all'avvio)."},
-    "venv_bad": {"es": "El .venv existente no sirve; se vuelve a crear.",
-                 "en": "The existing .venv is not usable; recreating it.",
-                 "fr": "Le .venv existant est inutilisable ; il est recréé.",
-                 "it": "Il .venv esistente non è utilizzabile; viene ricreato."},
-    "venv_new": {"es": "Creando el entorno virtual (.venv)...", "en": "Creating the virtual environment (.venv)...",
-                 "fr": "Création de l'environnement virtuel (.venv)...", "it": "Creazione dell'ambiente virtuale (.venv)..."},
-    "no_venv_mod": {"es": "A este Python ({py}) le falta el módulo venv. En Debian/Ubuntu: sudo apt install python3-venv. Después, vuelve a instalar.",
-                    "en": "This Python ({py}) is missing the venv module. On Debian/Ubuntu: sudo apt install python3-venv. Then install again.",
-                    "fr": "Il manque le module venv à ce Python ({py}). Sous Debian/Ubuntu : sudo apt install python3-venv. Puis relancez l'installation.",
-                    "it": "A questo Python ({py}) manca il modulo venv. Su Debian/Ubuntu: sudo apt install python3-venv. Poi reinstalla."},
-    "venv_fail": {"es": "No se pudo crear el entorno virtual en {d}.", "en": "Could not create the virtual environment in {d}.",
-                  "fr": "Impossible de créer l'environnement virtuel dans {d}.", "it": "Impossibile creare l'ambiente virtuale in {d}."},
-    "deps": {"es": "Instalando dependencias ({req})...", "en": "Installing dependencies ({req})...",
-             "fr": "Installation des dépendances ({req})...", "it": "Installazione delle dipendenze ({req})..."},
-    "deps_fail": {"es": "No se pudieron instalar las dependencias de Python (¿sin conexión a internet?).",
-                  "en": "Could not install the Python dependencies (no internet connection?).",
-                  "fr": "Impossible d'installer les dépendances Python (pas de connexion Internet ?).",
-                  "it": "Impossibile installare le dipendenze Python (nessuna connessione a internet?)."},
-    "token_kept": {"es": "Token ya presente en {f}; se conserva.", "en": "Token already in {f}; kept.",
-                   "fr": "Jeton déjà présent dans {f} ; conservé.", "it": "Token già presente in {f}; mantenuto."},
-    "token_saved": {"es": "Token guardado en {f}", "en": "Token saved in {f}",
-                    "fr": "Jeton enregistré dans {f}", "it": "Token salvato in {f}"},
-    "checking": {"es": "Comprobando...", "en": "Checking...", "fr": "Vérification...", "it": "Verifica..."},
-    "check_fail": {"es": "La comprobación final ha fallado (mira los mensajes de arriba).",
-                   "en": "The final check failed (see the messages above).",
-                   "fr": "La vérification finale a échoué (voir les messages ci-dessus).",
-                   "it": "La verifica finale non è riuscita (vedi i messaggi sopra)."},
-    "svc_created": {"es": "Arranque automático creado y lanzado: {s}", "en": "Autostart created and launched: {s}",
-                    "fr": "Démarrage automatique créé et lancé : {s}", "it": "Avvio automatico creato e lanciato: {s}"},
-    "svc_no_systemd": {"es": "No hay sesión systemd de usuario: no se puede usar --service.",
-                       "en": "No systemd user session: --service cannot be used.",
-                       "fr": "Pas de session systemd utilisateur : --service est impossible.",
-                       "it": "Nessuna sessione systemd utente: --service non è utilizzabile."},
-    "svc_fail": {"es": "No se pudo crear el arranque automático: {e}", "en": "Could not create the autostart: {e}",
-                 "fr": "Impossible de créer le démarrage automatique : {e}", "it": "Impossibile creare l'avvio automatico: {e}"},
-    "done": {"es": "MCP Calculadora {ver} instalada en {d}", "en": "MCP Calculator {ver} installed in {d}",
-             "fr": "MCP Calculatrice {ver} installée dans {d}", "it": "MCP Calcolatrice {ver} installata in {d}"},
-    "launcher": {"es": "Lanzador", "en": "Launcher", "fr": "Lanceur", "it": "Avviatore"},
-    "logfile": {"es": "Registro", "en": "Log", "fr": "Journal", "it": "Registro"},
-    "status_l": {"es": "Estado", "en": "Status", "fr": "État", "it": "Stato"},
-    "remove_l": {"es": "Quitar", "en": "Remove", "fr": "Supprimer", "it": "Rimuovere"},
-    "open_kasaii": {"es": "Abre KASAII o pulsa ▶ en 🧠 → Servidores MCP",
-                    "en": "Open KASAII or press ▶ in 🧠 → MCP servers",
-                    "fr": "Ouvrez KASAII ou appuyez sur ▶ dans 🧠 → Serveurs MCP",
-                    "it": "Apri KASAII o premi ▶ in 🧠 → Server MCP"},
-    "un_what": {"es": "Se parará la calculadora, se quitará su arranque automático y se borrará: {d}",
-                "en": "The calculator will be stopped, its autostart removed and this folder deleted: {d}",
-                "fr": "La calculatrice sera arrêtée, son démarrage automatique supprimé et ce dossier effacé : {d}",
-                "it": "La calcolatrice verrà fermata, il suo avvio automatico rimosso e questa cartella eliminata: {d}"},
-    "un_done": {"es": "MCP Calculadora desinstalada.", "en": "MCP Calculator uninstalled.",
-                "fr": "MCP Calculatrice désinstallée.", "it": "MCP Calcolatrice disinstallata."},
-    "st_folder": {"es": "Carpeta", "en": "Folder", "fr": "Dossier", "it": "Cartella"},
-    "st_missing": {"es": "(no instalada)", "en": "(not installed)", "fr": "(non installée)", "it": "(non installata)"},
-    "st_nolauncher": {"es": "(falta: KASAII lo verá «sin lanzador»)", "en": "(missing: KASAII will show it as “no launcher”)",
-                      "fr": "(absent : KASAII l'affichera « sans lanceur »)", "it": "(manca: KASAII lo mostrerà «senza avviatore»)"},
-    "st_novenv": {"es": "(no creado)", "en": "(not created)", "fr": "(non créé)", "it": "(non creato)"},
-    "st_running": {"es": "en marcha", "en": "running", "fr": "en cours", "it": "in esecuzione"},
-    "st_stopped": {"es": "parada", "en": "stopped", "fr": "arrêtée", "it": "ferma"},
-    "st_noauth": {"es": "ninguna", "en": "none", "fr": "aucune", "it": "nessuna"},
-    "st_nosvc": {"es": "ninguno (lo arranca KASAII)", "en": "none (KASAII starts it)",
-                 "fr": "aucun (KASAII le démarre)", "it": "nessuno (lo avvia KASAII)"},
-    "unexpected": {"es": "Error inesperado: {e}", "en": "Unexpected error: {e}",
-                   "fr": "Erreur inattendue : {e}", "it": "Errore imprevisto: {e}"},
-}
 LANG = "en"
 
 
-def norm_lang(value):
-    if not value:
-        return None
+def _load_i18n():
+    tables = {}
+    for lang in LANGS[1:]:
+        try:
+            tables[lang] = json.loads((PKG / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            tables[lang] = {}
+    return tables
+
+
+I18N = _load_i18n()
+
+
+def norm_lang(value, default=None):
+    """Un idioma que no es uno de los cuatro se trata como inglés."""
+    if not value or not str(value).strip():
+        return default
     first = str(value).split(",")[0].strip().lower()[:2]
-    return first if first in LANGS else None
+    return first if first in LANGS else "en"
 
 
 def detect_lang(forced=None):
-    """--lang > KASAII_LANG > idioma del sistema > inglés."""
-    for v in (forced, os.environ.get("KASAII_LANG")):
-        if norm_lang(v):
-            return norm_lang(v)
-    for var in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
-        if norm_lang(os.environ.get(var)):
-            return norm_lang(os.environ.get(var))
-    if IS_WIN:
-        try:
-            import ctypes
-            primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
-            found = {0x0A: "es", 0x09: "en", 0x0C: "fr", 0x10: "it"}.get(primary)
-            if found:
-                return found
-        except Exception:
-            pass
-    try:
-        return norm_lang(locale.getlocale()[0]) or "en"
-    except Exception:
-        return "en"
+    """--lang > KASAII_LANG > inglés."""
+    return norm_lang(forced) or norm_lang(os.environ.get("KASAII_LANG")) or "en"
 
 
-def t(key, **kw):
-    return T[key][LANG].format(**kw)
+def t(text, **kw):
+    """Traduce `text` (español). Si falta la traducción: inglés y, si tampoco, español."""
+    if LANG != "es":
+        text = I18N.get(LANG, {}).get(text) or I18N["en"].get(text) or text
+    return text.format(**kw) if kw else text
 
 
 class Fail(Exception):
@@ -247,7 +141,7 @@ class Paths:
         if not (target or env_target):
             self.dir = self.ia / "MCP" / NAME
         self.venv = self.dir / ".venv"
-        self.vpy = self.venv / ("Scripts/python.exe" if IS_WIN else "bin/python")
+        self.vpy = self.venv / "Scripts" / "python.exe" if IS_WIN else self.venv / "bin" / "python"
         self.log = self.ia / "logs" / f"mcp-{self.dir.name}.log"
         self.env = self.dir / ENV_NAME
         self.mcp_json = self.dir / "mcp.json"
@@ -264,8 +158,8 @@ def confirm(args, question):
     if args.yes or os.environ.get("KASAII") == "1":
         return True
     if not sys.stdin or not sys.stdin.isatty():
-        raise Fail(t("need_yes"))
-    answer = input(f"{question} {t('yes_no')} ").strip().lower()
+        raise Fail(t("No hay terminal para preguntar: usa -y."))
+    answer = input(f"{question} {t("[s/N]")} ").strip().lower()
     return answer[:1] in ("s", "y", "o")
 
 
@@ -303,7 +197,7 @@ def stop_instance(p: Paths):
         quiet(["pkill", "-TERM", "-f", legacy])
     if not instance_running(p):
         return
-    info(t("stopping"))
+    info(t("Parando la calculadora en marcha..."))
     pid = None
     try:
         pid = int((p.dir / ".server.pid").read_text().strip())
@@ -314,7 +208,7 @@ def stop_instance(p: Paths):
             quiet(["taskkill", "/PID", str(pid), "/T", "/F"])
         else:                                        # sin PID: buscar por línea de órdenes
             script = (f"Get-CimInstance Win32_Process -Filter \"Name LIKE 'python%'\" | "
-                      f"Where-Object {{ $_.CommandLine -like '*{p.dir}\\src\\server.py*' }} | "
+                      f"Where-Object {{ $_.CommandLine -like '*{p.dir / 'src' / 'server.py'}*' }} | "
                       f"ForEach-Object {{ taskkill /PID $_.ProcessId /T /F }}")
             quiet(["powershell", "-NoProfile", "-Command", script])
     else:
@@ -348,15 +242,15 @@ def remove_services(p: Paths):
     if IS_WIN:
         for task in WIN_OLD_TASKS:
             if quiet(["schtasks", "/Query", "/TN", task]) == 0:
-                info(t("rm_service", s=task))
+                info(t("Quitando el servicio de una versión anterior: {s}", s=task))
                 quiet(["schtasks", "/End", "/TN", task])
                 if quiet(["schtasks", "/Delete", "/TN", task, "/F"]) != 0:
-                    say(t("rm_manual", s=task, cmd=f'schtasks /Delete /TN "{task}" /F'))
+                    say(t("AVISO: no se puede quitar {s} sin permisos de administrador. Hazlo a mano: {cmd}", s=task, cmd=f'schtasks /Delete /TN "{task}" /F'))
         startup = win_startup()
         for name in WIN_OLD_STARTUP:
             f = startup / name if startup else None
             if f and f.exists():
-                info(t("rm_service", s=f))
+                info(t("Quitando el servicio de una versión anterior: {s}", s=f))
                 f.unlink()
     elif IS_MAC:
         uid = os.getuid()
@@ -365,7 +259,7 @@ def remove_services(p: Paths):
             plist = agents / f"{label}.plist"
             loaded = quiet(["launchctl", "print", f"gui/{uid}/{label}"]) == 0
             if plist.exists() or loaded:
-                info(t("rm_service", s=label))
+                info(t("Quitando el servicio de una versión anterior: {s}", s=label))
                 if quiet(["launchctl", "bootout", f"gui/{uid}/{label}"]) != 0 and plist.exists():
                     quiet(["launchctl", "unload", str(plist)])
                 if plist.exists():
@@ -376,7 +270,7 @@ def remove_services(p: Paths):
         for unit in LINUX_OLD_UNITS + [LINUX_UNIT]:
             path = unit_dir / unit
             if path.exists():
-                info(t("rm_service", s=unit))
+                info(t("Quitando el servicio de una versión anterior: {s}", s=unit))
                 if has_systemd:
                     quiet(["systemctl", "--user", "disable", "--now", unit])
                 path.unlink()
@@ -384,7 +278,7 @@ def remove_services(p: Paths):
                     quiet(["systemctl", "--user", "daemon-reload"])
             system_unit = Path("/etc/systemd/system") / unit
             if system_unit.exists():                 # sin sudo: solo avisar (KASAII también lo ofrece)
-                say(t("rm_manual", s=system_unit,
+                say(t("AVISO: no se puede quitar {s} sin permisos de administrador. Hazlo a mano: {cmd}", s=system_unit,
                       cmd=f"sudo systemctl disable --now {unit} && sudo rm {system_unit} && sudo systemctl daemon-reload"))
 
 
@@ -417,7 +311,7 @@ def create_service(p: Paths):
     if IS_WIN:
         startup = win_startup()
         if not startup:
-            raise Fail(t("svc_fail", e="APPDATA"))
+            raise Fail(t("No se pudo crear el arranque automático: {e}", e="APPDATA"))
         bat = p.dir / f"{LAUNCHER}.bat"
         cmd = f'cmd /c ""{bat}" >> "{p.log}" 2>&1"'
         vbs = "\r\n".join([
@@ -428,7 +322,7 @@ def create_service(p: Paths):
         path = startup / WIN_STARTUP
         path.write_text(vbs, encoding="utf-16")          # UTF-16 con BOM: rutas con tildes
         subprocess.Popen(["wscript.exe", str(path)])
-        info(t("svc_created", s=path))
+        info(t("Arranque automático creado y lanzado: {s}", s=path))
     elif IS_MAC:
         agents = Path.home() / "Library" / "LaunchAgents"
         agents.mkdir(parents=True, exist_ok=True)
@@ -448,10 +342,10 @@ def create_service(p: Paths):
         uid = os.getuid()
         if quiet(["launchctl", "bootstrap", f"gui/{uid}", str(plist)]) != 0:
             quiet(["launchctl", "load", "-w", str(plist)])
-        info(t("svc_created", s=MAC_LABEL))
+        info(t("Arranque automático creado y lanzado: {s}", s=MAC_LABEL))
     else:
         if not user_systemd():
-            raise Fail(t("svc_no_systemd"))
+            raise Fail(t("No hay sesión systemd de usuario: no se puede usar --service."))
         unit_dir = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd" / "user"
         unit_dir.mkdir(parents=True, exist_ok=True)
         (unit_dir / LINUX_UNIT).write_text(
@@ -463,8 +357,8 @@ def create_service(p: Paths):
             "[Install]\nWantedBy=default.target\n", encoding="utf-8")
         quiet(["systemctl", "--user", "daemon-reload"])
         if quiet(["systemctl", "--user", "enable", "--now", LINUX_UNIT]) != 0:
-            raise Fail(t("svc_fail", e=f"systemctl --user enable --now {LINUX_UNIT}"))
-        info(t("svc_created", s=LINUX_UNIT))
+            raise Fail(t("No se pudo crear el arranque automático: {e}", e=f"systemctl --user enable --now {LINUX_UNIT}"))
+        info(t("Arranque automático creado y lanzado: {s}", s=LINUX_UNIT))
 
 
 # ---------------------------------------------------------------- utilidades
@@ -503,7 +397,7 @@ def write_token(p: Paths, value):
     if p.env.exists():
         lines = p.env.read_text(encoding="utf-8-sig").splitlines()
     if not value and has_token(p):
-        info(t("token_kept", f=p.env.name))
+        info(t("Token ya presente en {f}; se conserva.", f=p.env.name))
         return
     value = value or secrets.token_urlsafe(32)
     lines = [ln for ln in lines if not ln.startswith(f"{TOKEN_VAR}=")] + [f"{TOKEN_VAR}={value}"]
@@ -512,7 +406,7 @@ def write_token(p: Paths, value):
     if not IS_WIN:
         os.chmod(tmp, 0o600)
     os.replace(tmp, p.env)
-    info(t("token_saved", f=p.env))
+    info(t("Token guardado en {f}", f=p.env))
 
 
 def hint(cmd_posix, cmd_win):
@@ -523,87 +417,88 @@ def hint(cmd_posix, cmd_win):
 def do_status(p: Paths):
     def row(label, value):
         say(f"{label + ':':<12}{value}")
-    row(t("st_folder"), f"{p.dir}" + ("" if p.dir.exists() else f" {t('st_missing')}"))
+    row(t("Carpeta"), f"{p.dir}" + ("" if p.dir.exists() else f" {t("(no instalada)")}"))
     launcher = p.dir / f"{LAUNCHER}.{'bat' if IS_WIN else 'sh'}"
-    row(t("launcher"), launcher.name + " ✓" if launcher.exists() else t("st_nolauncher"))
+    row(t("Lanzador"), launcher.name + " ✓" if launcher.exists() else t("(falta: KASAII lo verá «sin lanzador»)"))
     if p.vpy.exists():
         out = subprocess.run([str(p.vpy), "--version"], capture_output=True, text=True)
         row("venv", (out.stdout or out.stderr).strip())
     else:
-        row("venv", t("st_novenv"))
+        row("venv", t("(no creado)"))
     try:
         cfg = json.loads(p.mcp_json.read_text(encoding="utf-8-sig"))
         row("mcp.json", f"url={cfg.get('url')}  enabled={cfg.get('enabled', True)}")
-        row(t("status_l"), t("st_running") if port_open(cfg.get("url")) else t("st_stopped"))
+        row(t("Estado"), t("en marcha") if port_open(cfg.get("url")) else t("parada"))
     except (OSError, ValueError):
         pass
-    row(t("auth"), t("auth_bearer", f=ENV_NAME) if has_token(p) else t("st_noauth"))
+    row(t("Auth"), t("bearer (token en {f})", f=ENV_NAME) if has_token(p) else t("ninguna"))
     services = list_services(p)
-    row(t("service"), ", ".join(services) if services else t("st_nosvc"))
-    row(t("logfile"), p.log)
+    row(t("Servicio"), ", ".join(services) if services else t("ninguno (lo arranca KASAII)"))
+    row(t("Registro"), p.log)
 
 
 def do_uninstall(args, p: Paths):
-    say(t("un_what", d=p.dir))
+    say(t("Se parará la calculadora, se quitará su arranque automático y se borrará: {d}", d=p.dir))
     if args.dry_run:
-        say(t("dry_run"))
+        say(t("(simulación: no se cambia nada)"))
         return
-    if not confirm(args, t("q_continue")):
-        say(t("cancelled"))
+    if not confirm(args, t("¿Continuar?")):
+        say(t("Cancelado."))
         return
     remove_services(p)
     stop_instance(p)
     if p.dir.exists():
         shutil.rmtree(p.dir)
-    say(f"✅ {t('un_done')}")
+    say(f"✅ {t("MCP Calculadora desinstalada.")}")
 
 
 def do_install(args, p: Paths):
-    for src, _, _ in FILES:
-        if not (PKG / src).is_file():
-            raise Fail(t("missing_file", f=src))
+    for parts, _ in FILES:
+        if not PKG.joinpath(*parts).is_file():
+            src = str(Path(*parts))
+            raise Fail(t("Paquete incompleto: falta {f}.", f=src))
     for extra in ("requirements.txt", "mcp.json"):
         if not (PKG / extra).is_file():
-            raise Fail(t("missing_file", f=extra))
+            raise Fail(t("Paquete incompleto: falta {f}.", f=extra))
     if not IS_WIN and os.geteuid() == 0:
-        raise Fail(t("not_root"))
+        raise Fail(t("No lo ejecutes como root ni con sudo: se instala en tu usuario."))
 
     ver = pkg_version()
     want_token = args.token is not None
     line = "=" * 54
     say(line)
-    say(f" {t('title', ver=ver)}")
+    say(f" {t("Instalador MCP Calculadora {ver}", ver=ver)}")
     say(line)
-    say(f" {t('target') + ':':<13}{p.dir}")
+    say(f" {t("Destino") + ':':<13}{p.dir}")
     say(f" {'Python:':<13}{sys.executable} ({sys.version.split()[0]})")
-    say(f" {t('auth') + ':':<13}{t('auth_bearer', f=ENV_NAME) if want_token else t('auth_same')}")
-    say(f" {t('service') + ':':<13}{t('service_yes') if args.service else t('service_no')}")
+    say(f" {t("Auth") + ':':<13}{t("bearer (token en {f})", f=ENV_NAME) if want_token else t("sin cambios")}")
+    say(f" {t("Servicio") + ':':<13}{t("sí (uso sin KASAII)") if args.service else t("no (lo arranca KASAII)")}")
     say(line)
     if p.dir.parent.name.upper() != "MCP":
-        say(t("outside_mcp", d=p.dir))
+        say(t("AVISO: {d} no está dentro de una carpeta MCP; KASAII solo busca servidores en IA_DIR/MCP/.", d=p.dir))
     if args.dry_run:
-        say(t("dry_run"))
+        say(t("(simulación: no se cambia nada)"))
         return
-    if not confirm(args, t("q_install")):
-        say(t("cancelled"))
+    if not confirm(args, t("¿Instalar?")):
+        say(t("Cancelado."))
         return
 
     try:
         import ensurepip  # noqa: F401
         import venv  # noqa: F401
     except ImportError:
-        raise Fail(t("no_venv_mod", py=sys.executable))
+        raise Fail(t("A este Python ({py}) le falta el módulo venv. En Debian/Ubuntu: sudo apt install python3-venv. Después, vuelve a instalar.", py=sys.executable))
 
     remove_services(p)                       # migración: sin servicios por defecto
     stop_instance(p)                         # libera .venv (imprescindible en Windows)
 
-    info(t("copying"))
+    info(t("Copiando ficheros..."))
     p.dir.mkdir(parents=True, exist_ok=True)
     p.log.parent.mkdir(parents=True, exist_ok=True)
-    for src, dst, mode in FILES:
-        copy_file(PKG / src, p.dir / dst, mode)
+    for parts, mode in FILES:
+        copy_file(PKG.joinpath(*parts), p.dir.joinpath(*parts), mode)
     if p.mcp_json.exists():
-        say(f"    {t('keep_json')}")
+        say(f"    {t("mcp.json existente: se conserva (el servidor lo actualiza al arrancar).")}")
     else:
         copy_file(PKG / "mcp.json", p.mcp_json, 0o644)
     for name in LEGACY_FILES:
@@ -618,25 +513,25 @@ def do_install(args, p: Paths):
         quiet(["xattr", "-dr", "com.apple.quarantine", str(p.dir)])
 
     if p.venv.exists() and not python_ok(p.vpy):
-        info(t("venv_bad"))
+        info(t("El .venv existente no sirve; se vuelve a crear."))
         shutil.rmtree(p.venv, ignore_errors=True)
     if not p.vpy.exists():
-        info(t("venv_new"))
+        info(t("Creando el entorno virtual (.venv)..."))
         if run([sys.executable, "-m", "venv", str(p.venv)]) != 0 or not p.vpy.exists():
-            raise Fail(t("venv_fail", d=p.venv))
+            raise Fail(t("No se pudo crear el entorno virtual en {d}.", d=p.venv))
 
     req = (PKG / "requirements.txt").read_text(encoding="utf-8").split()
-    info(t("deps", req=" ".join(req)))
+    info(t("Instalando dependencias ({req})...", req=" ".join(req)))
     if run([str(p.vpy), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
             "-r", str(PKG / "requirements.txt")]) != 0:
-        raise Fail(t("deps_fail"))
+        raise Fail(t("No se pudieron instalar las dependencias de Python (¿sin conexión a internet?)."))
 
     if want_token:
         write_token(p, args.token)
 
-    info(t("checking"))
+    info(t("Comprobando..."))
     if run([str(p.vpy), "-X", "utf8", str(p.dir / "src" / "server.py"), "--selftest"]) != 0:
-        raise Fail(t("check_fail"))
+        raise Fail(t("La comprobación final ha fallado (mira los mensajes de arriba)."))
 
     if args.service:
         create_service(p)
@@ -644,15 +539,15 @@ def do_install(args, p: Paths):
     launcher = p.dir / f"{LAUNCHER}.{'bat' if IS_WIN else 'sh'}"
     say()
     say(line)
-    say(f" ✅ {t('done', ver=ver, d=p.dir)}")
+    say(f" ✅ {t("MCP Calculadora {ver} instalada en {d}", ver=ver, d=p.dir)}")
     say(line)
-    say(f" {t('launcher') + ':':<13}{launcher}")
-    say(f" {t('logfile') + ':':<13}{p.log}")
-    say(f" {t('status_l') + ':':<13}{hint('./install.sh --status', 'install.bat -Status')}")
-    say(f" {t('remove_l') + ':':<13}{hint('./install.sh --uninstall', 'install.bat -Uninstall')}")
+    say(f" {t("Lanzador") + ':':<13}{launcher}")
+    say(f" {t("Registro") + ':':<13}{p.log}")
+    say(f" {t("Estado") + ':':<13}{hint('./install.sh --status', 'install.bat -Status')}")
+    say(f" {t("Quitar") + ':':<13}{hint('./install.sh --uninstall', 'install.bat -Uninstall')}")
     say(line)
     if not args.service:
-        say(t("open_kasaii"))               # última línea: lo que tiene que hacer el usuario
+        say(t("Abre KASAII o pulsa ▶ en 🧠 → Servidores MCP"))               # última línea: lo que tiene que hacer el usuario
 
 
 def main(argv=None):
@@ -687,12 +582,12 @@ def main(argv=None):
         say(f"❌ {e}")
         return 1
     except KeyboardInterrupt:
-        say(f"❌ {t('cancelled')}")
+        say(f"❌ {t("Cancelado.")}")
         return 130
     except Exception as e:                          # el último mensaje siempre dice por qué
         import traceback
         traceback.print_exc()
-        say(f"❌ {t('unexpected', e=e)}")
+        say(f"❌ {t("Error inesperado: {e}", e=e)}")
         return 1
 
 

@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 maxlinux2000
 # start-mcp-calculator.sh: arranca el MCP Calculadora en primer plano (Linux/macOS).
 # Lo ejecuta KASAII (/bin/sh start-mcp-calculator.sh); también sirve a mano.
 # Sin &, nohup ni setsid: el servidor es este mismo proceso (exec).
